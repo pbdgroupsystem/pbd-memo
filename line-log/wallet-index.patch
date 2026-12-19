@@ -1,5 +1,5 @@
 diff --git a/index.html b/index.html
-index bf27bb1..0aacae5 100644
+index bf27bb1..6b79a72 100644
 --- a/index.html
 +++ b/index.html
 @@ -1851,7 +1851,8 @@
@@ -8,10 +8,32 @@ index bf27bb1..0aacae5 100644
                  .concat(cp.map(c => ({ key: 'c:' + c.couponId, html: `<b>คูปองพร้อมใช้:</b> ${esc(c.rewardName)} (${esc(c.couponId)})`, cls: 'bg-green-50 border-green-100' })))
 -                .concat((appState.demoNotices || []).map(d => ({ key: 'd:' + d.key, html: `<b>สาธิตไม่ผ่าน (${esc(d.by)}):</b> ${esc(d.customer)} · ${esc(d.product)} <span class="text-gray-400">(${esc(d.date)})</span><div class="text-gray-600 mt-0.5">${esc(d.reason)}</div>`, cls: 'bg-orange-50 border-orange-100' })));
 +                .concat((appState.demoNotices || []).map(d => ({ key: 'd:' + d.key, html: `<b>สาธิตไม่ผ่าน (${esc(d.by)}):</b> ${esc(d.customer)} · ${esc(d.product)} <span class="text-gray-400">(${esc(d.date)})</span><div class="text-gray-600 mt-0.5">${esc(d.reason)}</div>`, cls: 'bg-orange-50 border-orange-100' })))
-+                .concat((appState.memoNotices || []).filter(m => /^https:\/\/pbdgroupsystem\.github\.io\/pbd-memo\//.test(m.url || '')).map(m => ({ key: 'm:' + m.key, html: `<b>📄 เอกสารจาก HQ รอ${m.type === 'รับทราบ' ? 'รับทราบ' : 'เซ็น'}:</b> ${esc(m.title)} <span class="text-gray-400">(${esc(m.date)}${m.due ? ' · กำหนด ' + esc(m.due) : ''})</span><div class="mt-1"><a href="${esc(m.url)}" target="_blank" rel="noopener" class="inline-block px-3 py-1 rounded-lg bg-red-600 text-white">เปิดเอกสาร</a></div>`, cls: 'bg-red-50 border-red-100' })));   // PBD MEMO (19 ธ.ค. 2569)
++                .concat((appState.memoNotices || []).filter(m => /^M\d{6}-[A-Z0-9]{4}$/.test(m.id || '')).map(m => ({ key: 'm:' + m.key, html: `<b>📄 เอกสารจาก HQ รอ${m.type === 'รับทราบ' ? 'รับทราบ' : 'เซ็น'}:</b> ${esc(m.title)} <span class="text-gray-400">(${esc(m.date)}${m.due ? ' · กำหนด ' + esc(m.due) : ''})</span><div class="mt-1"><button type="button" onclick="Swal.close();openMemo('${esc(m.id)}')" class="inline-block px-3 py-1 rounded-lg bg-red-600 text-white">เปิดเอกสาร</button></div>`, cls: 'bg-red-50 border-red-100' })));   // PBD MEMO (19 ธ.ค. 2569)
          }
          const notifSeenKey = () => 'PBD_NOTIF_SEEN_' + (appState.empId || '');
          function notifSeen() { try { return JSON.parse(localStorage.getItem(notifSeenKey()) || '[]'); } catch (e) { return []; } }
+@@ -2487,6 +2488,7 @@
+             { id: 'coinset', label: 'ตั้งค่า PBD Coin', icon: 'fa-coins', run: 'openCoinRate()', show: R => R.mgmt && R.allAdmin },   // 1 พ้อย = กี่ Coin
+             { id: 'ptadmin', label: 'พ้อย Award', icon: 'fa-trophy', run: "openAdminPage('admin-points.html')", show: R => R.allAdmin },
+             { id: 'pos', label: 'PBD POS', icon: 'fa-cash-register', run: 'openPos()', show: () => true },   // ทุกคนเห็น — สิทธิ์แยกตอนเข้าสู่ระบบ POS
++            { id: 'memo', label: 'PBD MEMO', icon: 'fa-file-signature', run: 'openMemo()', show: () => true, badge: () => (appState.memoNotices || []).length ? { t: (appState.memoNotices || []).length, c: 'bg-red-600 text-white' } : null },   // ทุกคนเห็น — เอกสารที่เห็นในแอปแยกตามสิทธิ์ (ฝั่ง PBD MEMO กรอง)
+             { id: 'meowex', label: 'MeowEX', icon: 'fa-receipt', run: 'openMeowEx()', show: R => R.mgmt || R.staff || R.mgr || R.exec || R.allAdmin },   // ซ่อนจากฝ่ายขายและหัวหน้าทีม (ผู้จัดการ/บริหาร/พนักงานทั่วไป/แอดมิน เห็น)   // ระบบเบิกค่าใช้จ่าย Meow Meow Expenses
+             { id: 'facescan', label: 'สแกนหน้านอกพื้นที่', icon: 'fa-user-check', run: 'openFaceScan()', show: R => R.fieldLead },
+             { id: 'stock', label: 'PBD Stock', icon: 'fa-boxes-stacked', run: 'openStock()', show: R => R.staff || R.mgmt || R.fieldLead || R.mgr || R.baAdmin || R.allAdmin },   // พนักงานขาย (NS/SS-PRO) ไม่เห็น
+@@ -2508,6 +2510,13 @@
+             try { if (typeof liff !== 'undefined' && liff.isInClient && liff.isInClient()) { liff.openWindow({ url: POS_URL, external: false }); return; } } catch (e) { }
+             location.href = POS_URL;
+         }
++        // PBD MEMO (LIFF รับ/เซ็นเอกสารจาก HQ) · id = เปิดเอกสารนั้นตรงๆ
++        const MEMO_URL = 'https://liff.line.me/2012225566-q8zthI6C';
++        function openMemo(id) {
++            const url = MEMO_URL + (/^M\d{6}-[A-Z0-9]{4}$/.test(id || '') ? '?memo=' + encodeURIComponent(id) : '');
++            try { if (typeof liff !== 'undefined' && liff.isInClient && liff.isInClient()) { liff.openWindow({ url: url, external: false }); return; } } catch (e) { }
++            location.href = url;
++        }
+         const MEOWEX_URL = 'https://pbdgroup.github.io/blue-card-form/meowmeowindex.html';
+         function openMeowEx() {
+             try { if (typeof liff !== 'undefined' && liff.isInClient && liff.isInClient()) { liff.openWindow({ url: MEOWEX_URL, external: false }); return; } } catch (e) { }
 diff --git a/sw.js b/sw.js
 index 6b9145b..26d2b15 100644
 --- a/sw.js
