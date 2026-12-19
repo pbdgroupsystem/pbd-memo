@@ -1,7 +1,7 @@
 // PBD MEMO service worker — เพิ่มเลข VERSION ทุกครั้งที่อัปเดตไฟล์หน้าเว็บ
 // ไฟล์แอป (html/js/css/config) ใช้ของใหม่จากเน็ตก่อน แล้วค่อยใช้แคชเมื่อออฟไลน์ · ไลบรารีใน lib/ ใช้แคชก่อน (ไฟล์ใหญ่ ไม่ค่อยเปลี่ยน)
-const VERSION = 'pbd-memo-v2';
-const SHELL = ['./', './index.html', './style.css?v=2', './app.js?v=2', './config.js?v=2', './manifest.json', './lib/pdf.min.js', './lib/pdf.worker.min.js', './lib/pdf-lib.min.js', './icons/icon-192.png'];
+const VERSION = 'pbd-memo-v3';
+const SHELL = ['./', './index.html', './style.css?v=3', './app.js?v=3', './config.js?v=3', './manifest.json', './lib/pdf.min.js', './lib/pdf.worker.min.js', './lib/pdf-lib.min.js', './icons/icon-192.png'];
 self.addEventListener('install', e => { e.waitUntil(caches.open(VERSION).then(c => c.addAll(SHELL)).then(() => self.skipWaiting())); });
 self.addEventListener('activate', e => { e.waitUntil(caches.keys().then(ks => Promise.all(ks.filter(k => k !== VERSION).map(k => caches.delete(k)))).then(() => self.clients.claim())); });
 self.addEventListener('fetch', e => {

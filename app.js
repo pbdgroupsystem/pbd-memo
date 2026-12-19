@@ -599,6 +599,7 @@ function renderRoles(j) {
   const order = { 'แอดมินใหญ่': 0, 'ฝ่ายบริหาร': 1, 'เลขา': 2, 'แอดมินสาขา': 3 };
   const list = j.roles.slice().sort((a, b) => (a.status === 'ปิด') - (b.status === 'ปิด') || (order[a.role] - order[b.role]) || a.name.localeCompare(b.name, 'th'));
   $('roleList').innerHTML = list.map(r => `<div class="rrow" style="${r.status === 'ปิด' ? 'opacity:.5' : ''}"><div class="n"><b>${esc(r.name)}</b> <span class="note">${esc(r.code)}</span><small>${esc(r.role)} · ${esc(r.branches)}${r.status === 'ปิด' ? ' · ปิดสิทธิ์' : ''}</small></div>
+    <span class="chip ${r.source === 'ตามตำแหน่ง' ? 'info' : ''}">${r.source === 'ตามตำแหน่ง' ? 'ตามตำแหน่ง' : 'ตั้งเอง'}</span>
     <button class="btn sm" data-code="${esc(r.code)}">แก้ไข</button></div>`).join('') || '<div class="note">ยังไม่มีผู้จัดการ</div>';
   $('roleList').querySelectorAll('[data-code]').forEach(b => b.onclick = () => roleForm(j.roles.find(r => r.code === b.dataset.code)));
 }
@@ -607,7 +608,7 @@ async function roleForm(r) {
   if (!S.targets) { const t = await call('targets', {}, 'กำลังโหลดรายชื่อ…'); if (!t) return; S.targets = t; }
   const J = S.rolesData, brSel = new Set(r && r.role === 'แอดมินสาขา' ? r.branches.split(',') : []);
   $('sheet').innerHTML = `<h3>${r ? 'แก้ไขสิทธิ์' : 'เพิ่มผู้จัดการ'}</h3>
-    ${r ? `<div class="msg"><b>${esc(r.name)}</b> · ${esc(r.code)}</div>` : `<label class="f">พนักงาน</label><input type="search" id="rfQ" placeholder="ค้นหาชื่อหรือรหัส"><div class="people" id="rfPpl" style="max-height:190px"></div>`}
+    ${r ? `<div class="msg"><b>${esc(r.name)}</b> · ${esc(r.code)}</div>${r.source === 'ตามตำแหน่ง' ? `<div class="note">ได้สิทธิ์จากตำแหน่ง "${esc(r.pos || '')}" ใน PBD Users · บันทึกตรงนี้จะใช้ค่าที่ตั้งเองแทน</div>` : ''}` : `<label class="f">พนักงาน</label><input type="search" id="rfQ" placeholder="ค้นหาชื่อหรือรหัส"><div class="people" id="rfPpl" style="max-height:190px"></div>`}
     <label class="f">บทบาท</label>
     <select id="rfRole">${J.roleNames.map(n => `<option ${r && r.role === n ? 'selected' : ''}>${n}</option>`).join('')}</select>
     <div id="rfBrWrap"><label class="f">สาขาที่ดูแล</label><div class="pick" id="rfBr">${J.branches.map(b => `<button type="button" data-b="${b}" class="${brSel.has(b) ? 'on' : ''}">${b}</button>`).join('')}</div></div>

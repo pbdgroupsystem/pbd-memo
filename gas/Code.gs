@@ -268,12 +268,12 @@ const API = {
     return { ok: true, count: n };
   },
 
-  /** ยกเลิกเอกสาร (แอดมินใหญ่ หรือผู้ส่ง) — ไม่ลบข้อมูล ผู้รับจะไม่เห็นเอกสารนี้อีก */
+  /** ยกเลิกเอกสาร (แอดมินใหญ่ ฝ่ายบริหาร เลขา ทุกฉบับ · แอดมินสาขาเฉพาะที่ตัวเองส่ง) — ไม่ลบข้อมูล ผู้รับจะไม่เห็นเอกสารนี้อีก */
   cancel(me, q) {
     needRole_(me);
     const memo = memoById_(q.id);
     if (!memo) return { ok: false, error: 'ไม่พบเอกสาร' };
-    if (!canCancel_(me, memo)) return { ok: false, error: 'ยกเลิกได้เฉพาะผู้ส่งหรือแอดมินใหญ่' };
+    if (!canCancel_(me, memo)) return { ok: false, error: 'แอดมินสาขายกเลิกได้เฉพาะเอกสารที่ตัวเองส่ง' };
     withLock_(() => {
       sheet_('Memos').getRange(memo.row, MC.STATUS + 1, 1, 3).setValues([['ยกเลิก', me.user.code + ' ' + (me.user.nick || me.user.name), new Date()]]);
     });
@@ -284,7 +284,14 @@ const API = {
   /* ---------- สิทธิ์ (แอดมินใหญ่) ---------- */
   roles(me) {
     needSuper_(me);
-    return { ok: true, roles: rolesAll_().map(r => ({ code: r.code, name: r.name, role: r.role, branches: r.branchesText, status: r.status, by: r.by, at: r.at })), branches: MEMO.BRANCHES, roleNames: MEMO.ROLES };
+    const own = rolesAll_(), seen = {};
+    const out = own.map(r => { seen[normCode_(r.code)] = 1; return { code: r.code, name: r.name, role: r.role, branches: r.branchesText, status: r.status, source: 'ตั้งเอง', by: r.by, at: r.at }; });
+    usersAll_().forEach(u => {
+      if (seen[normCode_(u.code)]) return;
+      const d = posRole_(u.pos);
+      if (d) out.push({ code: u.code, name: u.name || u.nick, role: d.role, branches: d.role === 'แอดมินสาขา' ? d.branches.join(',') : 'ทุกสาขา', status: 'ใช้งาน', source: 'ตามตำแหน่ง', pos: u.pos });
+    });
+    return { ok: true, roles: out, branches: MEMO.BRANCHES, roleNames: MEMO.ROLES };
   },
 
   roleSave(me, q) {
@@ -305,7 +312,8 @@ const API = {
     withLock_(() => {
       const sh = sheet_('Roles');
       const found = rolesAll_().find(r => normCode_(r.code) === code);
-      const row = ["'" + u.code, u.name || u.nick, role || (found ? found.role : ''), br, status, me.user.code + ' ' + (me.user.nick || me.user.name), new Date()];
+      const d = posRole_(u.pos);
+      const row = ["'" + u.code, u.name || u.nick, role || (found ? found.role : d ? d.role : ''), br, status, me.user.code + ' ' + (me.user.nick || me.user.name), new Date()];
       if (found) sh.getRange(found.row, 1, 1, row.length).setValues([row]);
       else sh.appendRow(row);
     });
@@ -337,21 +345,41 @@ function auth_(token) {
   return { ok: true, user: user, role: roleOf_(user) };
 }
 
+/** บทบาท: แถวในแท็บ Roles (ตั้งเอง / ปิดสิทธิ์) ชนะเสมอ · ถ้าไม่มีแถว ใช้บทบาทจากตำแหน่งใน PBD Users */
 function roleOf_(user) {
-  const rank = { 'แอดมินใหญ่': 4, 'ฝ่ายบริหาร': 3, 'เลขา': 2, 'แอดมินสาขา': 1 };
-  let best = null;
-  rolesAll_().forEach(r => {
-    if (r.status === 'ปิด' || normCode_(r.code) !== normCode_(user.code) || !rank[r.role]) return;
-    if (!best || rank[r.role] > rank[best.role]) best = r;
+  const own = rolesAll_().find(r => normCode_(r.code) === normCode_(user.code));
+  let base = null;
+  if (own) {
+    if (own.status === 'ปิด' || MEMO.ROLES.indexOf(own.role) < 0) return null;
+    base = { role: own.role, branches: own.branches, source: 'ตั้งเอง' };
+  } else base = posRole_(user.pos);
+  if (!base) return null;
+  const branches = base.role === 'แอดมินสาขา' ? base.branches : MEMO.BRANCHES.slice();
+  if (!branches.length) return null;
+  return { role: base.role, branches: branches, super: base.role === 'แอดมินใหญ่', source: base.source || 'ตามตำแหน่ง' };
+}
+/** อ่านบทบาทจากตำแหน่ง (PBD Users คอลัมน์ ตำแหน่ง) · มีหลายตำแหน่งใช้บทบาทที่สูงสุด
+ *  ผู้ดูแลระบบ / Super admin → แอดมินใหญ่ · ประธาน / ผู้บริหาร → ฝ่ายบริหาร · เลขา → เลขา · แอดมินสาขาXX → แอดมินสาขา (สาขา XX, HQ = DLG) */
+function posRole_(pos) {
+  pos = String(pos || '');
+  if (/Super admin|ผู้ดูแลระบบ/i.test(pos)) return { role: 'แอดมินใหญ่', branches: MEMO.BRANCHES.slice() };
+  if (/ประธาน|ผู้บริหาร/.test(pos)) return { role: 'ฝ่ายบริหาร', branches: MEMO.BRANCHES.slice() };
+  if (/เลขา/.test(pos)) return { role: 'เลขา', branches: MEMO.BRANCHES.slice() };
+  const br = [];
+  (pos.match(/แอดมินสาขา\s*([A-Za-z]{2,3})/g) || []).forEach(m => {
+    let b = m.replace(/แอดมินสาขา\s*/, '').toUpperCase();
+    if (b === 'HQ') b = 'DLG';
+    if (MEMO.BRANCHES.indexOf(b) >= 0 && br.indexOf(b) < 0) br.push(b);
   });
-  if (!best) return null;
-  const branches = best.role === 'แอดมินสาขา' ? best.branches : MEMO.BRANCHES.slice();
-  return { role: best.role, branches: branches, super: best.role === 'แอดมินใหญ่' };
+  return br.length ? { role: 'แอดมินสาขา', branches: br } : null;
 }
 function needRole_(me) { if (!me.role) throw new Error('หน้านี้สำหรับผู้จัดการเอกสารเท่านั้น'); }
 function needSuper_(me) { if (!me.role || !me.role.super) throw new Error('หน้านี้สำหรับแอดมินใหญ่เท่านั้น'); }
 function scope_(me) { return me.role ? me.role.branches : []; }
-function canCancel_(me, memo) { return !!(me.role && (me.role.super || normCode_(memo.byCode) === normCode_(me.user.code))) && memo.status === 'ใช้งาน'; }
+function canCancel_(me, memo) {
+  if (!me.role || memo.status !== 'ใช้งาน') return false;
+  return me.role.role !== 'แอดมินสาขา' || normCode_(memo.byCode) === normCode_(me.user.code);
+}
 
 /* ===================== อ่านข้อมูล ===================== */
 /** ผู้ใช้ที่สถานะ "ใช้งาน" จาก PBD Users (หาคอลัมน์จากชื่อหัวตาราง กันคอลัมน์เลื่อน) · แคช 10 นาที */
@@ -376,7 +404,8 @@ function usersAll_() {
       code: code, lineId: /^U[0-9a-f]{32}$/.test(lineId) ? lineId : '',
       nick: nick, name: realName_(iY >= 0 ? r[iY] : '', nick || (iLN >= 0 ? r[iLN] : '')),
       pos: iP >= 0 ? String(r[iP] || '').trim() : '',
-      branch: String(r[iB] || '').trim().toUpperCase(), team: iT >= 0 ? String(r[iT] || '').trim() : ''
+      branch: String(r[iB] || '').trim().toUpperCase().split(/[\s,]+/)[0] || '',          // สาขาหลัก (ช่องสาขามีหลายค่าได้ เช่น "DLG,ZH,JK")
+      team: iT >= 0 ? String(r[iT] || '').trim().split(/[\s,]+/)[0] || '' : ''             // ทีมหลัก (หัวหน้าหลายทีม เช่น "AP1.1,AP1.2")
     });
   });
   try { cache.put('memo_users', JSON.stringify(out), 600); } catch (e) { }
