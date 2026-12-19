@@ -1,0 +1,27 @@
+diff --git a/index.html b/index.html
+index bf27bb1..0aacae5 100644
+--- a/index.html
++++ b/index.html
+@@ -1851,7 +1851,8 @@
+             const pend = (appState.activities || []).filter(a => a.kind === 'expense' && a.badge === 'รอหัก'), cp = (appState.coupons || []).filter(c => c.status === 'Available');
+             return pend.map(a => ({ key: 'x:' + (a.id || [a.title, a.amount, a.time].join('|')), html: `<b>รายการรอหัก:</b> ${esc(String(a.title || '').replace(/\s*\[POSD:[^\]]*\]/, ''))} ${esc(a.amount)} <span class="text-gray-400">(${esc(a.time)})</span>`, cls: 'bg-red-50 border-red-100' }))
+                 .concat(cp.map(c => ({ key: 'c:' + c.couponId, html: `<b>คูปองพร้อมใช้:</b> ${esc(c.rewardName)} (${esc(c.couponId)})`, cls: 'bg-green-50 border-green-100' })))
+-                .concat((appState.demoNotices || []).map(d => ({ key: 'd:' + d.key, html: `<b>สาธิตไม่ผ่าน (${esc(d.by)}):</b> ${esc(d.customer)} · ${esc(d.product)} <span class="text-gray-400">(${esc(d.date)})</span><div class="text-gray-600 mt-0.5">${esc(d.reason)}</div>`, cls: 'bg-orange-50 border-orange-100' })));
++                .concat((appState.demoNotices || []).map(d => ({ key: 'd:' + d.key, html: `<b>สาธิตไม่ผ่าน (${esc(d.by)}):</b> ${esc(d.customer)} · ${esc(d.product)} <span class="text-gray-400">(${esc(d.date)})</span><div class="text-gray-600 mt-0.5">${esc(d.reason)}</div>`, cls: 'bg-orange-50 border-orange-100' })))
++                .concat((appState.memoNotices || []).filter(m => /^https:\/\/pbdgroupsystem\.github\.io\/pbd-memo\//.test(m.url || '')).map(m => ({ key: 'm:' + m.key, html: `<b>📄 เอกสารจาก HQ รอ${m.type === 'รับทราบ' ? 'รับทราบ' : 'เซ็น'}:</b> ${esc(m.title)} <span class="text-gray-400">(${esc(m.date)}${m.due ? ' · กำหนด ' + esc(m.due) : ''})</span><div class="mt-1"><a href="${esc(m.url)}" target="_blank" rel="noopener" class="inline-block px-3 py-1 rounded-lg bg-red-600 text-white">เปิดเอกสาร</a></div>`, cls: 'bg-red-50 border-red-100' })));   // PBD MEMO (19 ธ.ค. 2569)
+         }
+         const notifSeenKey = () => 'PBD_NOTIF_SEEN_' + (appState.empId || '');
+         function notifSeen() { try { return JSON.parse(localStorage.getItem(notifSeenKey()) || '[]'); } catch (e) { return []; } }
+diff --git a/sw.js b/sw.js
+index 6b9145b..26d2b15 100644
+--- a/sw.js
++++ b/sw.js
+@@ -4,7 +4,7 @@
+  * ไม่แตะคำขอไปที่อื่น (ระบบหลังบ้าน GAS, LINE, CDN) → ข้อมูลยอดเงิน/คูปองไม่ถูกเก็บโดย service worker
+  * แจ้งเตือน "เงินเข้าแล้ว": รับจาก Firebase Cloud Messaging (ข้อความแบบ data) แล้วแสดงเอง · กดแล้วเปิดแอป + เล่นเสียง
+  * แก้ไฟล์นี้หรือเปลี่ยนไฟล์เสียงเมื่อไร ให้เปลี่ยน VERSION เพื่อล้างของเก่า */
+-const VERSION = 'pbd-wallet-v81';
++const VERSION = 'pbd-wallet-v82';
+ const SHELL = ['./', './index.html', './manifest.json', './firebase-config.js', './sounds/cash.mp3', './icons/icon-192.png', './icons/icon-512.png', './icons/apple-touch-icon.png'];
+ 
+ try { importScripts('./firebase-config.js'); } catch (e) { }

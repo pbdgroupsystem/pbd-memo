@@ -1,0 +1,134 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#141414">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<title>PBD MEMO</title>
+<link rel="manifest" href="manifest.json">
+<link rel="icon" href="icons/icon-192.png">
+<link rel="apple-touch-icon" href="icons/icon-192.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Thai:wght@400;500;600&family=Kanit:wght@500;600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="style.css?v=1">
+</head>
+<body>
+
+<header class="top">
+  <div class="brand">
+    <div class="logo"><svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5"/><path d="M8.5 16.5c1.2-1.6 2-2.4 2.6-1.6.5.7-.4 1.6.4 1.7.7.1 1.3-1.1 2-1.1.6 0 .6.9 1.6.9"/></svg></div>
+    <div style="min-width:0"><h1>PBD MEMO</h1><small id="whoami">กำลังเข้าสู่ระบบ…</small></div>
+  </div>
+  <span id="roleChip" class="role-chip hidden"></span>
+  <button class="icon-btn" id="btnRefresh" title="รีเฟรช" aria-label="รีเฟรช"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M21 12a9 9 0 1 1-2.6-6.4"/><path d="M21 4v5h-5"/></svg></button>
+</header>
+
+<main id="main">
+  <div id="boot" class="center"><div><div class="spin" style="margin:0 auto 12px"></div><div>กำลังโหลด PBD MEMO…</div></div></div>
+
+  <!-- เอกสารของฉัน -->
+  <section id="pg-inbox" class="hidden">
+    <div class="page-head">
+      <h2>เอกสารของฉัน</h2>
+      <div class="seg" id="inboxSeg"><button data-f="todo" class="on">รอดำเนินการ</button><button data-f="done">เสร็จแล้ว</button></div>
+    </div>
+    <div id="inboxList" class="list"></div>
+  </section>
+
+  <!-- ส่งเอกสาร -->
+  <section id="pg-send" class="hidden">
+    <div class="page-head"><h2>ส่งเอกสารใหม่</h2></div>
+    <div class="two">
+      <div class="card">
+        <label class="drop" id="drop">
+          <input type="file" id="file" accept="application/pdf,.pdf" hidden>
+          <div id="dropEmpty"><b>เลือกไฟล์ PDF</b><div class="note">ขนาดไม่เกิน 10 MB</div></div>
+          <canvas id="thumb" class="hidden"></canvas>
+          <div id="dropInfo" class="hidden" style="min-width:0"></div>
+        </label>
+        <label class="f" for="title">หัวข้อเอกสาร</label>
+        <input type="text" id="title" maxlength="200" placeholder="เช่น ประกาศเรื่องวันหยุดปีใหม่ 2570">
+        <label class="f" for="detail">รายละเอียด (ไม่บังคับ)</label>
+        <textarea id="detail" maxlength="2000" placeholder="ข้อความถึงพนักงาน"></textarea>
+        <label class="f">ต้องให้พนักงานทำอะไร</label>
+        <div class="radio-cards">
+          <label><input type="radio" name="type" value="เซ็น" checked><div><b>เซ็นเอกสาร</b><span>วาดลายเซ็นบน PDF แล้วส่งกลับ HQ</span></div></label>
+          <label><input type="radio" name="type" value="รับทราบ"><div><b>รับทราบอย่างเดียว</b><span>อ่านแล้วกดรับทราบ</span></div></label>
+        </div>
+        <label class="f" for="due">กำหนดเซ็นภายใน (ไม่บังคับ)</label>
+        <input type="date" id="due">
+      </div>
+      <div class="card">
+        <h3 style="font-size:16px">ส่งถึง</h3>
+        <div class="note" id="scopeNote"></div>
+        <div class="group-title">ทั้งสาขา</div>
+        <div class="pick" id="pickBranch"></div>
+        <div class="group-title">รายทีม</div>
+        <div id="pickTeam"></div>
+        <div class="group-title">รายคน</div>
+        <input type="search" id="pplSearch" placeholder="ค้นหาชื่อ ชื่อเล่น รหัส หรือทีม">
+        <div class="people" id="people"></div>
+      </div>
+    </div>
+    <div class="summary">
+      <div class="s" id="sumText">ยังไม่ได้เลือกผู้รับ</div>
+      <button class="btn red" id="btnSend" disabled>ส่งเอกสาร</button>
+    </div>
+  </section>
+
+  <!-- ติดตาม -->
+  <section id="pg-track" class="hidden">
+    <div id="trackList">
+      <div class="page-head">
+        <h2>ติดตามเอกสาร</h2>
+        <div class="seg" id="trackSeg"><button data-f="open" class="on">ค้างอยู่</button><button data-f="all">ทั้งหมด</button></div>
+      </div>
+      <input type="search" id="trackSearch" placeholder="ค้นหาหัวข้อ หรือผู้ส่ง" style="margin-bottom:10px">
+      <div id="memoList" class="list"></div>
+    </div>
+    <div id="trackDetail" class="hidden"></div>
+  </section>
+
+  <!-- สิทธิ์ -->
+  <section id="pg-roles" class="hidden">
+    <div class="page-head"><h2>สิทธิ์ผู้จัดการ</h2></div>
+    <div class="card">
+      <div class="note">แอดมินใหญ่ทำได้ทุกอย่างและกำหนดสิทธิ์ · ฝ่ายบริหารและเลขาส่งและติดตามได้ทุกสาขา · แอดมินสาขาส่งและติดตามได้เฉพาะสาขาที่ดูแล · พนักงานทุกคนใน PBD Users ที่มี LINE ได้รับเอกสารโดยไม่ต้องตั้งสิทธิ์</div>
+      <div id="roleList" style="margin-top:8px"></div>
+      <button class="btn red block" id="btnAddRole" style="margin-top:12px">+ เพิ่มผู้จัดการ</button>
+    </div>
+  </section>
+</main>
+
+<nav class="nav hidden" id="nav">
+  <button data-pg="inbox" class="on"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 12h-6l-2 3h-4l-2-3H2"/><path d="M5.5 5h13L22 12v6a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2v-6z"/></svg>เอกสารของฉัน<span class="badge hidden" id="inboxBadge"></span></button>
+  <button data-pg="send" class="adm hidden"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 2 11 13"/><path d="M22 2 15 22l-4-9-9-4z"/></svg>ส่งเอกสาร</button>
+  <button data-pg="track" class="adm hidden"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 11l3 3L22 4"/><path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"/></svg>ติดตาม</button>
+  <button data-pg="roles" class="sup hidden"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>สิทธิ์</button>
+</nav>
+
+<!-- ตัวอ่าน/เซ็นเอกสาร -->
+<div class="viewer hidden" id="viewer">
+  <div class="vbar">
+    <button class="icon-btn" id="vBack" aria-label="กลับ"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M15 18l-6-6 6-6"/></svg></button>
+    <div class="tt"><b id="vTitle"></b><small id="vSub"></small></div>
+    <button class="icon-btn" id="vDownload" aria-label="ดาวน์โหลด" title="ดาวน์โหลด"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 3v12"/><path d="M7 10l5 5 5-5"/><path d="M5 21h14"/></svg></button>
+  </div>
+  <div class="vinfo hidden" id="vInfo"></div>
+  <div class="pages" id="pages"></div>
+  <div class="vfoot hidden" id="vFoot"></div>
+</div>
+
+<div class="modal hidden" id="modal"><div class="sheet" id="sheet"></div></div>
+<div class="busy hidden" id="busy"><div class="b"><div class="spin"></div><span id="busyText">กำลังทำงาน…</span></div></div>
+<div class="toast hidden" id="toast"></div>
+
+<script src="https://static.line-scdn.net/liff/edge/2/sdk.js"></script>
+<script src="lib/pdf.min.js"></script>
+<script src="lib/pdf-lib.min.js"></script>
+<script src="config.js?v=1"></script>
+<script src="app.js?v=1"></script>
+</body>
+</html>
